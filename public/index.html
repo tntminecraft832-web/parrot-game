@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>طوطی من</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #87CEEB; font-family: Tahoma; }
+        canvas { display: block; }
+        #ui { position: absolute; top: 10px; left: 10px; color: white; text-shadow: 1px 1px 2px black; }
+        #menu { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); 
+                background: rgba(0,0,0,0.8); padding: 30px; border-radius: 15px; color: white; text-align: center; }
+        button { padding: 10px 20px; margin: 10px; font-size: 18px; cursor: pointer; border-radius: 5px; border: none; }
+        input { padding: 10px; font-size: 16px; text-align: center; text-transform: uppercase; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    <div id="ui">
+        <div>امتیاز: <span id="score">0</span></div>
+        <div>سرعت بوست: <span id="boost">غیرفعال</span></div>
+    </div>
+
+    <!-- منوی اولیه -->
+    <div id="menu">
+        <h2>🐦 بازی طوطی</h2>
+        <div id="mainButtons">
+            <button onclick="createServer()">ساختن سرور</button>
+            <button onclick="showJoinMenu()">رفتن به سرور دوستت</button>
+        </div>
+        <div id="joinMenu" class="hidden">
+            <p>کد را وارد کنید:</p>
+            <input type="text" id="roomCodeInput" placeholder="کد ۶ رقمی" maxlength="6">
+            <br>
+            <button onclick="joinServer()">ورود به سرور</button>
+            <button onclick="hideJoinMenu()">برگشت</button>
+            <p id="errorMsg" style="color: red;"></p>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        let myRoom = null;
+        let myPlayer = { x: 400, y: 300, speed: 1, boost: 0 };
+        let otherPlayers = {};
+        let fruits = [];
+        let keys = {};
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // تنظیم اندازه بوم
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // --- منو ---
+        function createServer() {
+            socket.emit('createRoom', (res) => {
+                if (res.success) {
+                    myRoom = res.roomCode;
+                    fruits = res.state.fruits;
+                    document.getElementById('menu').classList.add('hidden');
+                    startGameLoop();
+                }
+            });
+        }
+
+        function showJoinMenu() {
+            document.getElementById('mainButtons').classList.add('hidden');
+            document.getElementById('joinMenu').classList.remove('hidden');
+        }
+        function hideJoinMenu() {
+            document.getElementById('mainButtons').classList.remove('hidden');
+            document.getElementById('joinMenu').classList.add('hidden');
+            document.getElementById('errorMsg').innerText = '';
+        }
+
+        function joinServer() {
+            const code = document.getElementById('roomCodeInput').value.toUpperCase();
+            if (!code) return;
+            socket.emit('joinRoom', code, (res) => {
+                if (res.success) {
+                    myRoom = code;
+                    fruits = res.state.fruits;
+                    document.getElementById('menu').classList.add('hidden');
+                    startGameLoop();
+                } else {
+                    document.getElementById('errorMsg').innerText = res.message;
+                }
+            });
+        }
+
+        // --- کنترل‌ها ---
+        window.addEventListener('keydown', e => keys[e.key] = true);
+        window.addEventListener('keyup', e => keys[e.key] = false);
+
+        // --- حلقه بازی ---
+        function startGameLoop() {
+            setInterval(() => {
+                // حرکت
+                let dx = 0, dy = 0;
+                const baseSpeed = 3;
+                const speed = (myPlayer.boost > Date.now()) ? baseSpeed * 2 : baseSpeed;
+                
+                if (keys['ArrowRight'] || keys['d']) dx += speed;
+                if (keys['ArrowLeft'] || keys['a']) dx -= speed;
+                if (keys['ArrowUp'] || keys['w']) dy -= speed;
+                if (keys['ArrowDown'] || keys['s']) dy += speed;
+
+                if (dx !== 0 || dy !== 0) {
+                    myPlayer.x += dx;
+                    myPlayer.y += dy;
+                    socket.emit('move', { x: myPlayer.x, y: myPlayer.y });
+                }
+                
+                // بررسی بوست
+                if (myPlayer.boost > Date.now()) {
+                    document.getElementById('boost').innerText = 'فعال (' + Math.ceil((myPlayer.boost - Date.now())/1000) + ' ثانیه)';
+                } else {
+                    document.getElementById('boost').innerText = 'غیرفعال';
+                }
+
+                // رسم
+                draw();
+            }, 1000 / 60); // ۶۰ فریم
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // رسم زمین
+            ctx.fillStyle = '#8B4513';
+            ctx.fillRect(0, canvas.height - 50, canvas.width, 50);
+            ctx.fillStyle = '#228B22';
+            ctx.fillRect(0, canvas.height - 80, canvas.width, 30);
+
+            // رسم میوه‌ها
+            ctx.fillStyle = 'red';
+            fruits.forEach(f => {
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, 10, 0, Math.PI*2);
+                ctx.fill();
+            });
+
+            // رسم طوطی‌های دیگر
+            for (let id in otherPlayers) {
+                const p = otherPlayers[id];
+                drawParrot(p.x, p.y, '#FFA500'); // نارنجی
+            }
+
+            // رسم طوطی من
+            drawParrot(myPlayer.x, myPlayer.y, '#FF0000'); // قرمز
+        }
+
+        function drawParrot(x, y, color) {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.ellipse(x, y, 15, 10, 0, 0, Math.PI*2);
+            ctx.fill();
+            // منقار
+            ctx.fillStyle = 'yellow';
+            ctx.beginPath();
+            ctx.moveTo(x+15, y-5);
+            ctx.lineTo(x+25, y);
+            ctx.lineTo(x+15, y+5);
+            ctx.fill();
+        }
+
+        // --- دریافت رویدادها از سرور ---
+        socket.on('playerJoined', (players) => {
+            otherPlayers = players;
+        });
+
+        socket.on('playerMoved', (data) => {
+            if (otherPlayers[data.id]) {
+                otherPlayers[data.id].x = data.x;
+                otherPlayers[data.id].y = data.y;
+            }
+        });
+
+        socket.on('stateUpdate', (room) => {
+            fruits = room.fruits;
+            if (room.players[socket.id]) {
+                myPlayer = room.players[socket.id];
+            }
+            document.getElementById('score').innerText = myPlayer.score || 0;
+        });
+
+        socket.on('playerLeft', (id) => {
+            delete otherPlayers[id];
+        });
+        
+        // --- نوک زدن (کلیک روی میوه) ---
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const clickY = e.clientY - rect.top;
+
+            // بررسی اینکه آیا روی میوه کلیک شده
+            fruits.forEach(f => {
+                const dist = Math.hypot(clickX - f.x, clickY - f.y);
+                if (dist < 20) {
+                    // اگر طوطی نزدیک میوه باشد
+                    if (Math.hypot(myPlayer.x - f.x, myPlayer.y - f.y) < 100) {
+                        socket.emit('peckFruit', f.id);
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
