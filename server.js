@@ -12,22 +12,16 @@ app.use(express.static(path.join(__dirname, 'public')));
 const rooms = new Map();
 
 io.on('connection', (socket) => {
-    console.log('User connected:', socket.id);
-
     socket.on('createRoom', (cb) => {
         const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-        const room = { players: {}, fruits: [] };
-        
-        // ساخت ۵ میوه تصادفی
+        const room = { players: {}, fruits: [], messages: [] };
         for (let i = 0; i < 5; i++) {
-            room.fruits.push({ id: i, x: 100 + Math.random() * (800 - 200), y: 100 + Math.random() * (400 - 100) });
+            room.fruits.push({ id: i, x: 100 + Math.random() * 400, y: 100 + Math.random() * 200 });
         }
-
         rooms.set(code, room);
         socket.join(code);
         socket.roomCode = code;
-        room.players[socket.id] = { x: 400, y: 300, score: 0, boost: 0, vx: 0, isFlying: false };
-        
+        room.players[socket.id] = { x: 200, y: 300, score: 0, boost: 0, vx: 0, isFlying: false, facing: 1 };
         cb({ success: true, roomCode: code, state: room });
     });
 
@@ -36,7 +30,8 @@ io.on('connection', (socket) => {
         if (room) {
             socket.join(code.toUpperCase());
             socket.roomCode = code.toUpperCase();
-            room.players[socket.id] = { x: 400, y: 300, score: 0, boost: 0, vx: 0, isFlying: false };
+            room.players[socket.id] = { x: 200, y: 300, score: 0, boost: 0, vx: 0, isFlying: false, facing: 1 };
+            socket.to(socket.roomCode).emit('playerJoined', room.players);
             cb({ success: true, state: room });
         } else {
             cb({ success: false, message: 'سرور پیدا نشد!' });
@@ -46,11 +41,8 @@ io.on('connection', (socket) => {
     socket.on('move', (data) => {
         const room = rooms.get(socket.roomCode);
         if (room && room.players[socket.id]) {
-            room.players[socket.id].x = data.x;
-            room.players[socket.id].y = data.y;
-            room.players[socket.id].vx = data.vx;
-            room.players[socket.id].isFlying = data.isFlying;
-            socket.to(socket.roomCode).emit('playerMoved', { id: socket.id, x: data.x, y: data.y, vx: data.vx, isFlying: data.isFlying });
+            Object.assign(room.players[socket.id], data);
+            socket.to(socket.roomCode).emit('playerMoved', { id: socket.id, ...data });
         }
     });
 
@@ -60,18 +52,22 @@ io.on('connection', (socket) => {
             const idx = room.fruits.findIndex(f => f.id === fruitId);
             if (idx !== -1) {
                 room.fruits.splice(idx, 1);
-                const player = room.players[socket.id];
-                if (player) {
-                    player.boost = Date.now() + 50000; // 50 ثانیه
-                    player.score += 10;
-                }
+                const p = room.players[socket.id];
+                if (p) { p.boost = Date.now() + 50000; p.score += 10; }
                 io.to(socket.roomCode).emit('stateUpdate', room);
             }
         }
     });
 
-    socket.on('sing', () => {
-        if (socket.roomCode) socket.to(socket.roomCode).emit('someoneSang', socket.id);
+    // --- چت ---
+    socket.on('chat', (msg) => {
+        const room = rooms.get(socket.roomCode);
+        if (room && msg.trim()) {
+            const chatMsg = { id: socket.id, text: msg.substring(0, 100) }; // حداکثر ۱۰۰ کاراکتر
+            room.messages.push(chatMsg);
+            if (room.messages.length > 20) room.messages.shift();
+            io.to(socket.roomCode).emit('chatMessage', chatMsg);
+        }
     });
 
     socket.on('disconnect', () => {

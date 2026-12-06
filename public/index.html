@@ -3,19 +3,45 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>طوطی</title>
+    <title>بازی طوطی</title>
     <style>
-        body { margin: 0; overflow: hidden; font-family: Tahoma; touch-action: none; background: #87CEEB; }
+        body { margin: 0; overflow: hidden; font-family: Tahoma, sans-serif; touch-action: none; background: #87CEEB; }
         canvas { display: block; }
-        #ui { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.7); color: white; z-index: 10; }
+        
+        /* منوی اصلی */
+        #ui { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.8); color: white; z-index: 10; }
         #ui.hidden { display: none; }
-        button { padding: 15px 30px; font-size: 1.2rem; margin: 10px; border: none; border-radius: 10px; cursor: pointer; background: #4CAF50; color: white; width: 250px; }
+        button { padding: 15px 30px; font-size: 1.2rem; margin: 10px; border: none; border-radius: 10px; cursor: pointer; background: #4CAF50; color: white; width: 250px; font-weight: bold; }
         button.secondary { background: #2196F3; }
         button.danger { background: #f44336; width: 150px; }
         input { padding: 15px; font-size: 1.5rem; text-align: center; border-radius: 10px; border: none; width: 200px; text-transform: uppercase; margin-bottom: 10px; }
         #join-form { display: none; flex-direction: column; align-items: center; }
-        #hud { position: absolute; top: 10px; left: 10px; color: white; font-weight: bold; text-shadow: 1px 1px 3px black; pointer-events: none; display: none; }
-        #code-display { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 10px; color: white; font-weight: bold; font-size: 1.2rem; letter-spacing: 2px; display: none; }
+        
+        /* HUD */
+        #hud { position: absolute; top: 10px; left: 10px; color: white; font-weight: bold; text-shadow: 1px 1px 3px black; pointer-events: none; display: none; font-size: 1.2rem; }
+        #code-display { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.6); padding: 8px 15px; border-radius: 10px; color: white; font-weight: bold; display: none; }
+        
+        /* دکمه‌های لمسی */
+        #mobile-controls { position: absolute; bottom: 0; left: 0; width: 100%; height: 200px; display: none; pointer-events: none; z-index: 5; }
+        .dpad { position: absolute; bottom: 20px; left: 20px; display: grid; grid-template-columns: repeat(3, 60px); grid-template-rows: repeat(3, 60px); gap: 5px; pointer-events: auto; }
+        .dpad-btn { background: rgba(255,255,255,0.4); border: 2px solid rgba(255,255,255,0.6); border-radius: 15px; display: flex; justify-content: center; align-items: center; font-size: 24px; color: #333; user-select: none; backdrop-filter: blur(5px); }
+        .dpad-btn:active { background: rgba(255,255,255,0.8); transform: scale(0.95); }
+        .dpad-empty { visibility: hidden; }
+        
+        .action-btns { position: absolute; bottom: 30px; right: 20px; display: flex; flex-direction: column; gap: 15px; pointer-events: auto; }
+        .action-btn { width: 80px; height: 80px; border-radius: 50%; background: rgba(76, 175, 80, 0.6); border: 2px solid rgba(255,255,255,0.6); display: flex; justify-content: center; align-items: center; font-size: 16px; color: white; font-weight: bold; text-shadow: 1px 1px 2px black; user-select: none; backdrop-filter: blur(5px); }
+        .action-btn:active { background: rgba(76, 175, 80, 0.9); transform: scale(0.95); }
+        .peck-btn { background: rgba(255, 152, 0, 0.6); }
+
+        /* چت */
+        #chat-container { position: absolute; top: 60px; left: 10px; width: 250px; height: 200px; background: rgba(0,0,0,0.5); border-radius: 10px; display: none; flex-direction: column; z-index: 6; overflow: hidden; border: 1px solid rgba(255,255,255,0.2); }
+        #chat-messages { flex: 1; overflow-y: auto; padding: 10px; color: white; font-size: 0.9rem; display: flex; flex-direction: column; gap: 5px; }
+        .msg { background: rgba(255,255,255,0.1); padding: 5px 8px; border-radius: 5px; word-wrap: break-word; }
+        .msg.mine { background: rgba(33, 150, 243, 0.4); align-self: flex-end; }
+        #chat-input-area { display: flex; padding: 5px; background: rgba(0,0,0,0.3); }
+        #chat-input { flex: 1; padding: 8px; border: none; border-radius: 5px; font-size: 0.9rem; text-transform: none; margin: 0; background: rgba(255,255,255,0.9); }
+        #chat-send { padding: 8px 12px; margin: 0 0 0 5px; background: #2196F3; width: auto; border-radius: 5px; font-size: 0.9rem; }
+        #chat-toggle { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.5); color: white; padding: 8px 20px; border-radius: 20px; font-size: 1rem; display: none; z-index: 7; cursor: pointer; pointer-events: auto; }
     </style>
 </head>
 <body>
@@ -38,55 +64,59 @@
 
     <div id="hud">امتیاز: <span id="score">0</span></div>
     <div id="code-display">کد: <span id="my-code"></span></div>
+    
+    <div id="chat-toggle" onclick="toggleChat()">💬 چت</div>
+    <div id="chat-container">
+        <div id="chat-messages"></div>
+        <div id="chat-input-area">
+            <input type="text" id="chat-input" placeholder="پیام..." maxlength="100">
+            <button id="chat-send" onclick="sendChat()">ارسال</button>
+        </div>
+    </div>
+
+    <!-- کنترل‌های لمسی -->
+    <div id="mobile-controls">
+        <div class="dpad">
+            <div class="dpad-empty"></div>
+            <div class="dpad-btn" ontouchstart="setKey('ArrowUp', true)" ontouchend="setKey('ArrowUp', false)">▲</div>
+            <div class="dpad-empty"></div>
+            <div class="dpad-btn" ontouchstart="setKey('ArrowLeft', true)" ontouchend="setKey('ArrowLeft', false)">◀</div>
+            <div class="dpad-btn" ontouchstart="setKey('ArrowDown', true)" ontouchend="setKey('ArrowDown', false)">▼</div>
+            <div class="dpad-btn" ontouchstart="setKey('ArrowRight', true)" ontouchend="setKey('ArrowRight', false)">▶</div>
+        </div>
+        <div class="action-btns">
+            <div class="action-btn peck-btn" ontouchstart="doPeck()">نوک</div>
+        </div>
+    </div>
 
     <script src="/socket.io/socket.io.js"></script>
     <script>
         const socket = io();
         const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
-        let keys = {};
-        let myRoom = null;
-        let isPlaying = false;
+        let keys = {}, myRoom = null, isPlaying = false;
         let me = { x: 200, y: 200, vx: 0, vy: 0, isFlying: false, score: 0, boost: 0, facing: 1 };
-        let others = {};
-        let fruits = [];
-        let lastTime = 0;
+        let others = {}, fruits = [], lastTime = 0;
 
         function resize() { canvas.width = innerWidth; canvas.height = innerHeight; }
         window.onresize = resize; resize();
 
+        function setKey(key, val) { keys[key] = val; }
+
         function createServer() {
             socket.emit('createRoom', (res) => {
-                if (res.success) {
-                    myRoom = res.roomCode;
-                    fruits = res.state.fruits;
-                    document.getElementById('my-code').innerText = myRoom;
-                    startGame();
-                }
+                if (res.success) { myRoom = res.roomCode; fruits = res.state.fruits; document.getElementById('my-code').innerText = myRoom; startGame(); }
             });
         }
-
-        function showJoin() {
-            document.getElementById('main-btns').style.display = 'none';
-            document.getElementById('join-form').style.display = 'flex';
-        }
-        function hideJoin() {
-            document.getElementById('main-btns').style.display = 'block';
-            document.getElementById('join-form').style.display = 'none';
-            document.getElementById('error-msg').innerText = '';
-        }
-
+        function showJoin() { document.getElementById('main-btns').style.display = 'none'; document.getElementById('join-form').style.display = 'flex'; }
+        function hideJoin() { document.getElementById('main-btns').style.display = 'block'; document.getElementById('join-form').style.display = 'none'; }
+        
         function joinServer() {
             const code = document.getElementById('code-input').value.toUpperCase().trim();
             if (code.length < 6) return;
             socket.emit('joinRoom', code, (res) => {
-                if (res.success) {
-                    myRoom = code;
-                    fruits = res.state.fruits;
-                    startGame();
-                } else {
-                    document.getElementById('error-msg').innerText = res.message;
-                }
+                if (res.success) { myRoom = code; fruits = res.state.fruits; startGame(); }
+                else document.getElementById('error-msg').innerText = res.message;
             });
         }
 
@@ -94,173 +124,129 @@
             document.getElementById('ui').classList.add('hidden');
             document.getElementById('hud').style.display = 'block';
             document.getElementById('code-display').style.display = 'block';
+            document.getElementById('mobile-controls').style.display = 'block';
+            document.getElementById('chat-toggle').style.display = 'block';
             isPlaying = true;
             lastTime = performance.now();
             requestAnimationFrame(loop);
         }
 
-        window.addEventListener('keydown', e => { if(e.key===' ') e.preventDefault(); keys[e.key] = true; });
+        window.addEventListener('keydown', e => { if([' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) e.preventDefault(); keys[e.key] = true; });
         window.addEventListener('keyup', e => keys[e.key] = false);
 
-        // کنترل لمسی
-        window.addEventListener('touchstart', e => {
-            const t = e.touches[0];
-            if (t.clientX < innerWidth / 3) keys['ArrowLeft'] = true;
-            else if (t.clientX > innerWidth * 2 / 3) keys['ArrowRight'] = true;
-            else keys['Space'] = true;
-        });
-        window.addEventListener('touchend', e => {
-            keys['ArrowLeft'] = false;
-            keys['ArrowRight'] = false;
-            keys['Space'] = false;
-        });
+        function doPeck() {
+            // پیدا کردن نزدیک‌ترین میوه
+            let closest = null, minDist = 150;
+            fruits.forEach(f => {
+                const d = Math.hypot(me.x - f.x, me.y - f.y);
+                if (d < minDist) { minDist = d; closest = f; }
+            });
+            if (closest) socket.emit('peckFruit', closest.id);
+        }
 
         function loop(time) {
             if (!isPlaying) return;
             let dt = Math.min((time - lastTime) / 1000, 0.05);
             lastTime = time;
 
-            // فیزیک
             let accel = 1200, maxSpeed = me.boost > Date.now() ? 600 : 350, friction = 0.9;
-            
             if (keys['ArrowRight'] || keys['d']) { me.vx += accel * dt; me.facing = 1; }
             if (keys['ArrowLeft'] || keys['a']) { me.vx -= accel * dt; me.facing = -1; }
-            
             if (me.vx > maxSpeed) me.vx = maxSpeed;
             if (me.vx < -maxSpeed) me.vx = -maxSpeed;
 
-            if ((keys['ArrowUp'] || keys['w'] || keys['Space']) && !me.isFlying) {
-                me.vy = -500;
-                me.isFlying = true;
-            }
+            if ((keys['ArrowUp'] || keys['w'] || keys['Space']) && !me.isFlying) { me.vy = -500; me.isFlying = true; }
+            
+            // اگر دکمه پایین زده شد، سریع‌تر بیاید پایین
+            if (keys['ArrowDown'] || keys['s']) me.vy += 2000 * dt;
 
             me.vy += 1500 * dt;
             me.vx *= friction;
             me.vy *= 0.98;
-
             me.x += me.vx * dt;
             me.y += me.vy * dt;
 
-            if (me.y > canvas.height - 60) {
-                me.y = canvas.height - 60;
-                me.vy = 0;
-                me.isFlying = false;
-            }
+            if (me.y > canvas.height - 60) { me.y = canvas.height - 60; me.vy = 0; me.isFlying = false; }
             if (me.x < 20) me.x = 20;
             if (me.x > canvas.width - 20) me.x = canvas.width - 20;
 
-            socket.emit('move', { x: me.x, y: me.y, vx: me.vx, isFlying: me.isFlying });
+            socket.emit('move', { x: me.x, y: me.y, vx: me.vx, isFlying: me.isFlying, facing: me.facing });
 
             document.getElementById('score').innerText = me.score;
-            if (me.boost > Date.now()) {
-                document.getElementById('hud').innerText = 'امتیاز: ' + me.score + ' | سرعت: ' + Math.ceil((me.boost-Date.now())/1000) + 's';
-            } else {
-                document.getElementById('hud').innerText = 'امتیاز: ' + me.score;
-            }
+            if (me.boost > Date.now()) document.getElementById('hud').innerHTML = 'امتیاز: ' + me.score + ' | ⚡ ' + Math.ceil((me.boost-Date.now())/1000) + 's';
+            else document.getElementById('hud').innerText = 'امتیاز: ' + me.score;
 
             draw();
             requestAnimationFrame(loop);
         }
 
         function draw() {
-            // آسمان
             let grad = ctx.createLinearGradient(0,0,0,canvas.height);
-            grad.addColorStop(0, '#4facfe');
-            grad.addColorStop(1, '#00f2fe');
-            ctx.fillStyle = grad;
-            ctx.fillRect(0,0,canvas.width,canvas.height);
+            grad.addColorStop(0, '#4facfe'); grad.addColorStop(1, '#00f2fe');
+            ctx.fillStyle = grad; ctx.fillRect(0,0,canvas.width,canvas.height);
+            ctx.fillStyle = '#2d6a4f'; ctx.fillRect(0, canvas.height - 60, canvas.width, 60);
 
-            // زمین
-            ctx.fillStyle = '#2d6a4f';
-            ctx.fillRect(0, canvas.height - 60, canvas.width, 60);
-
-            // میوه‌ها
             fruits.forEach(f => {
-                ctx.fillStyle = '#ef4444';
-                ctx.beginPath(); ctx.arc(f.x, f.y, 12, 0, Math.PI*2); ctx.fill();
-                ctx.fillStyle = '#22c55e';
-                ctx.beginPath(); ctx.ellipse(f.x, f.y - 12, 5, 2, Math.PI/4, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(f.x, f.y, 12, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.ellipse(f.x, f.y - 12, 5, 2, Math.PI/4, 0, Math.PI*2); ctx.fill();
             });
 
-            // بقیه
             for (let id in others) drawBird(others[id], '#f59e0b');
-            // خودم
             drawBird(me, '#ef4444');
         }
 
         function drawBird(p, color) {
             ctx.save();
             ctx.translate(p.x, p.y);
-
-            // بال
             if (p.isFlying) {
                 let wing = Math.sin(Date.now() / 80) * 15;
-                ctx.fillStyle = '#b45309';
-                ctx.beginPath();
-                ctx.ellipse(-10, -10 + wing, 15, 25, 0.5, 0, Math.PI*2);
-                ctx.fill();
+                ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.ellipse(-10, -10 + wing, 15, 25, 0.5, 0, Math.PI*2); ctx.fill();
             }
-
-            // بدن
-            ctx.fillStyle = color;
-            ctx.beginPath(); ctx.ellipse(0, 0, 20, 15, 0, 0, Math.PI*2); ctx.fill();
-
-            // سر
-            ctx.beginPath(); ctx.arc(15 * p.facing, -10, 12, 0, Math.PI*2); ctx.fill();
-
-            // منقار
+            ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(0, 0, 20, 15, 0, 0, Math.PI*2); ctx.fill();
+            ctx.beginPath(); ctx.arc(15 * (p.facing || 1), -10, 12, 0, Math.PI*2); ctx.fill();
             ctx.fillStyle = '#f59e0b';
-            ctx.beginPath();
-            ctx.moveTo(25 * p.facing, -12);
-            ctx.lineTo(40 * p.facing, -5);
-            ctx.lineTo(25 * p.facing, 0);
-            ctx.fill();
-
-            // چشم
-            ctx.fillStyle = 'white';
-            ctx.beginPath(); ctx.arc(18 * p.facing, -12, 5, 0, Math.PI*2); ctx.fill();
-            ctx.fillStyle = 'black';
-            ctx.beginPath(); ctx.arc(20 * p.facing, -12, 2.5, 0, Math.PI*2); ctx.fill();
-
-            // دم
+            ctx.beginPath(); ctx.moveTo(25 * (p.facing || 1), -12); ctx.lineTo(40 * (p.facing || 1), -5); ctx.lineTo(25 * (p.facing || 1), 0); ctx.fill();
+            ctx.fillStyle = 'white'; ctx.beginPath(); ctx.arc(18 * (p.facing || 1), -12, 5, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = 'black'; ctx.beginPath(); ctx.arc(20 * (p.facing || 1), -12, 2.5, 0, Math.PI*2); ctx.fill();
             ctx.fillStyle = color;
-            ctx.beginPath();
-            ctx.moveTo(-15, 0);
-            ctx.lineTo(-35, 10);
-            ctx.lineTo(-30, 20);
-            ctx.lineTo(-15, 10);
-            ctx.fill();
-
+            ctx.beginPath(); ctx.moveTo(-15, 0); ctx.lineTo(-35, 10); ctx.lineTo(-30, 20); ctx.lineTo(-15, 10); ctx.fill();
             ctx.restore();
         }
 
         // شبکه
-        socket.on('playerJoined', (players) => {
-            for (let id in players) if (id !== socket.id) others[id] = players[id];
-        });
-        socket.on('playerMoved', (data) => {
-            if (others[data.id]) {
-                others[data.id].x = data.x;
-                others[data.id].y = data.y;
-                others[data.id].facing = data.vx > 0 ? 1 : -1;
-                others[data.id].isFlying = data.isFlying;
-            }
-        });
+        socket.on('playerJoined', (players) => { for (let id in players) if (id !== socket.id) others[id] = players[id]; });
+        socket.on('playerMoved', (data) => { if (others[data.id]) Object.assign(others[data.id], data); });
         socket.on('stateUpdate', (room) => {
             fruits = room.fruits;
-            if (room.players[socket.id]) {
-                me.score = room.players[socket.id].score;
-                me.boost = room.players[socket.id].boost;
-            }
+            if (room.players[socket.id]) { me.score = room.players[socket.id].score; me.boost = room.players[socket.id].boost; }
         });
         socket.on('playerLeft', (id) => delete others[id]);
 
-        // کلیک برای خوردن میوه
+        // چت
+        function toggleChat() {
+            const c = document.getElementById('chat-container');
+            c.style.display = c.style.display === 'flex' ? 'none' : 'flex';
+        }
+        function sendChat() {
+            const input = document.getElementById('chat-input');
+            if (input.value.trim()) { socket.emit('chat', input.value); input.value = ''; }
+        }
+        document.getElementById('chat-input').addEventListener('keypress', (e) => { if (e.key === 'Enter') sendChat(); });
+        
+        socket.on('chatMessage', (msg) => {
+            const box = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = 'msg' + (msg.id === socket.id ? ' mine' : '');
+            div.innerText = msg.text;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        });
+
+        // کلیک برای خوردن میوه (با موس)
         canvas.addEventListener('click', (e) => {
             if (!isPlaying) return;
             const rect = canvas.getBoundingClientRect();
-            const mx = e.clientX - rect.left;
-            const my = e.clientY - rect.top;
+            const mx = e.clientX - rect.left, my = e.clientY - rect.top;
             fruits.forEach(f => {
                 if (Math.hypot(mx - f.x, my - f.y) < 30 && Math.hypot(me.x - f.x, me.y - f.y) < 150) {
                     socket.emit('peckFruit', f.id);
