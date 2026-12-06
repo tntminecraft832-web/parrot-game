@@ -2,289 +2,138 @@
 <html lang="fa" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>بازی طوطی | Parrot Game</title>
-    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;900&display=swap" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>طوطی</title>
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Vazirmatn', sans-serif; user-select: none; }
-        body { overflow: hidden; background: #0f172a; touch-action: none; }
-        canvas { display: block; width: 100vw; height: 100vh; }
-
-        /* --- UI & Glassmorphism --- */
-        #ui-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
-        .glass-panel { background: rgba(255, 255, 255, 0.15); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 16px; box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2); color: white; text-shadow: 0 2px 4px rgba(0,0,0,0.3); }
-        
-        #hud { position: absolute; top: 20px; left: 20px; padding: 15px 25px; display: flex; flex-direction: column; gap: 8px; font-size: 1.2rem; font-weight: 700; opacity: 0; transition: opacity 0.3s; }
-        #hud.active { opacity: 1; }
-        .boost-active { color: #fbbf24; animation: pulse 1s infinite; }
-        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
-
-        #room-badge { position: absolute; top: 20px; right: 20px; padding: 12px 24px; display: none; font-size: 1.1rem; font-weight: 700; direction: ltr; cursor: pointer; pointer-events: auto; transition: transform 0.2s; }
-        #room-badge:active { transform: scale(0.95); }
-        #room-badge span { color: #4ade80; font-size: 1.3rem; letter-spacing: 2px; }
-
-        /* --- Main Menu --- */
-        #menu { position: absolute; inset: 0; background: radial-gradient(circle at center, rgba(15, 23, 42, 0.7) 0%, rgba(15, 23, 42, 0.95) 100%); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 50; transition: opacity 0.4s; }
-        #menu.hidden { opacity: 0; pointer-events: none; }
-        
-        .logo { font-size: 4rem; font-weight: 900; color: white; margin-bottom: 10px; text-align: center; text-shadow: 0 10px 20px rgba(0,0,0,0.5); animation: float 3s ease-in-out infinite; }
-        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
-        .subtitle { font-size: 1.2rem; color: #94a3b8; margin-bottom: 50px; }
-
-        .btn { padding: 18px 40px; font-size: 1.3rem; font-weight: 700; border: none; border-radius: 50px; cursor: pointer; margin: 12px; width: 300px; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; justify-content: center; align-items: center; gap: 10px; box-shadow: 0 10px 20px rgba(0,0,0,0.2); }
-        .btn-primary { background: linear-gradient(135deg, #10b981, #059669); color: white; }
-        .btn-primary:hover { transform: translateY(-4px); box-shadow: 0 15px 25px rgba(16, 185, 129, 0.4); }
-        .btn-secondary { background: linear-gradient(135deg, #3b82f6, #2563eb); color: white; }
-        .btn-secondary:hover { transform: translateY(-4px); box-shadow: 0 15px 25px rgba(59, 130, 246, 0.4); }
-        .btn-danger { background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.5); color: #fca5a5; width: 200px; padding: 12px 20px; font-size: 1rem; margin-top: 30px; }
-        .btn-danger:hover { background: rgba(239, 68, 68, 0.3); }
-
-        /* --- Join Menu --- */
-        #join-panel { display: none; flex-direction: column; align-items: center; padding: 40px; max-width: 400px; width: 90%; }
-        #join-panel.active { display: flex; animation: slideUp 0.4s ease-out; }
-        @keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-        
-        .input-group { width: 100%; margin-bottom: 25px; }
-        .input-group label { display: block; color: #cbd5e1; margin-bottom: 10px; font-size: 1rem; text-align: right; }
-        .code-input { width: 100%; padding: 20px; font-size: 2rem; text-align: center; text-transform: uppercase; border-radius: 16px; border: 2px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.4); color: #4ade80; font-weight: 900; letter-spacing: 8px; outline: none; transition: border-color 0.3s; }
-        .code-input:focus { border-color: #4ade80; box-shadow: 0 0 15px rgba(74, 222, 128, 0.3); }
-        .error-text { color: #f87171; margin-top: 15px; min-height: 20px; font-size: 0.9rem; text-align: center; }
-
-        /* --- Mobile Controls --- */
-        #mobile-controls { position: absolute; bottom: 0; left: 0; width: 100%; padding: 30px; display: none; justify-content: space-between; align-items: flex-end; pointer-events: none; z-index: 10; }
-        #mobile-controls.active { display: flex; }
-        
-        .control-group { display: flex; gap: 15px; pointer-events: auto; }
-        .ctrl-btn { width: 70px; height: 70px; border-radius: 50%; background: rgba(255,255,255,0.15); backdrop-filter: blur(10px); border: 2px solid rgba(255,255,255,0.2); display: flex; justify-content: center; align-items: center; font-size: 2rem; color: white; transition: all 0.1s; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
-        .ctrl-btn:active { background: rgba(255,255,255,0.4); transform: scale(0.9); }
-        .jump-btn { width: 90px; height: 90px; background: linear-gradient(135deg, rgba(16, 185, 129, 0.4), rgba(5, 150, 105, 0.4)); border-color: rgba(16, 185, 129, 0.5); font-size: 1.2rem; font-weight: 700; }
-        
-        /* --- Toast --- */
-        #toast { position: absolute; top: -100px; left: 50%; transform: translateX(-50%); background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: white; padding: 15px 30px; border-radius: 50px; font-weight: 700; font-size: 1.1rem; box-shadow: 0 10px 25px rgba(139, 92, 246, 0.4); transition: top 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 100; }
-        #toast.show { top: 30px; }
+        body { margin: 0; overflow: hidden; font-family: Tahoma; touch-action: none; background: #87CEEB; }
+        canvas { display: block; }
+        #ui { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.7); color: white; z-index: 10; }
+        #ui.hidden { display: none; }
+        button { padding: 15px 30px; font-size: 1.2rem; margin: 10px; border: none; border-radius: 10px; cursor: pointer; background: #4CAF50; color: white; width: 250px; }
+        button.secondary { background: #2196F3; }
+        button.danger { background: #f44336; width: 150px; }
+        input { padding: 15px; font-size: 1.5rem; text-align: center; border-radius: 10px; border: none; width: 200px; text-transform: uppercase; margin-bottom: 10px; }
+        #join-form { display: none; flex-direction: column; align-items: center; }
+        #hud { position: absolute; top: 10px; left: 10px; color: white; font-weight: bold; text-shadow: 1px 1px 3px black; pointer-events: none; display: none; }
+        #code-display { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 10px; color: white; font-weight: bold; font-size: 1.2rem; letter-spacing: 2px; display: none; }
     </style>
 </head>
 <body>
-    <canvas id="gameCanvas"></canvas>
-
-    <!-- HUD -->
-    <div id="hud" class="glass-panel">
-        <div>🍎 امتیاز: <span id="scoreDisplay">0</span></div>
-        <div id="boostDisplay">⚡ سرعت: عادی</div>
-    </div>
-
-    <!-- Room Code Badge -->
-    <div id="room-badge" class="glass-panel" onclick="copyRoomCode()">
-        کد سرور شما: <span id="displayCode"></span>
-    </div>
-
-    <!-- Toast -->
-    <div id="toast">کد کپی شد!</div>
-
-    <!-- Main Menu -->
-    <div id="menu">
-        <div class="logo">🦜 طوطی</div>
-        <div class="subtitle">ماجراجویی در جنگل‌های دیجیتال</div>
-
-        <div id="main-buttons">
-            <button class="btn btn-primary" onclick="createServer()">🚀 ساخت سرور جدید</button>
-            <button class="btn btn-secondary" onclick="showJoinMenu()">🔗 اتصال به دوست</button>
+    <canvas id="canvas"></canvas>
+    
+    <div id="ui">
+        <h2>🦜 بازی طوطی</h2>
+        <div id="main-btns">
+            <button onclick="createServer()">ساختن سرور</button>
+            <br>
+            <button class="secondary" onclick="showJoin()">رفتن به سرور دوستت</button>
         </div>
-
-        <div id="join-panel" class="glass-panel">
-            <div class="input-group">
-                <label>کد سرور دوستت را وارد کن:</label>
-                <input type="text" id="codeInput" class="code-input" placeholder="XXXXXX" maxlength="6" autocomplete="off">
-            </div>
-            <button class="btn btn-primary" style="width: 100%; margin: 0;" onclick="joinServer()">ورود به بازی</button>
-            <button class="btn btn-danger" onclick="hideJoinMenu()">انصراف</button>
-            <div id="errorMsg" class="error-text"></div>
+        <div id="join-form">
+            <input type="text" id="code-input" placeholder="کد ۶ رقمی" maxlength="6">
+            <button onclick="joinServer()">ورود به بازی</button>
+            <button class="danger" onclick="hideJoin()">برگشت</button>
+            <p id="error-msg" style="color: #ff5252; margin-top: 10px;"></p>
         </div>
     </div>
 
-    <!-- Mobile Controls -->
-    <div id="mobile-controls">
-        <div class="control-group">
-            <div class="ctrl-btn" ontouchstart="setKey('ArrowLeft', true)" ontouchend="setKey('ArrowLeft', false)" onmousedown="setKey('ArrowLeft', true)" onmouseup="setKey('ArrowLeft', false)">◀</div>
-            <div class="ctrl-btn" ontouchstart="setKey('ArrowRight', true)" ontouchend="setKey('ArrowRight', false)" onmousedown="setKey('ArrowRight', true)" onmouseup="setKey('ArrowRight', false)">▶</div>
-        </div>
-        <div class="control-group">
-            <div class="ctrl-btn jump-btn" ontouchstart="setKey('Space', true)" ontouchend="setKey('Space', false)" onmousedown="setKey('Space', true)" onmouseup="setKey('Space', false)">پرواز</div>
-        </div>
-    </div>
+    <div id="hud">امتیاز: <span id="score">0</span></div>
+    <div id="code-display">کد: <span id="my-code"></span></div>
 
     <script src="/socket.io/socket.io.js"></script>
     <script>
-        // --- صدا ---
-        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        function playSound(type) {
-            if (audioCtx.state === 'suspended') audioCtx.resume();
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.connect(gain);
-            gain.connect(audioCtx.destination);
-            const now = audioCtx.currentTime;
-
-            if (type === 'jump') {
-                osc.type = 'sine'; osc.frequency.setValueAtTime(300, now);
-                osc.frequency.exponentialRampToValueAtTime(600, now + 0.1);
-                gain.gain.setValueAtTime(0.1, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
-                osc.start(now); osc.stop(now + 0.1);
-            } else if (type === 'eat') {
-                osc.type = 'triangle'; osc.frequency.setValueAtTime(800, now);
-                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.1);
-                gain.gain.setValueAtTime(0.2, now);
-                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
-                osc.start(now); osc.stop(now + 0.2);
-            } else if (type === 'sing') {
-                osc.type = 'sine'; osc.frequency.setValueAtTime(440, now);
-                osc.frequency.setValueAtTime(554, now + 0.1);
-                osc.frequency.setValueAtTime(659, now + 0.2);
-                gain.gain.setValueAtTime(0.1, now);
-                gain.gain.linearRampToValueAtTime(0, now + 0.4);
-                osc.start(now); osc.stop(now + 0.4);
-            }
-        }
-
-        // --- متغیرهای بازی ---
         const socket = io();
-        const canvas = document.getElementById('gameCanvas');
+        const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
-        
-        let myRoom = null;
         let keys = {};
-        let isGameRunning = false;
+        let myRoom = null;
+        let isPlaying = false;
+        let me = { x: 200, y: 200, vx: 0, vy: 0, isFlying: false, score: 0, boost: 0, facing: 1 };
+        let others = {};
+        let fruits = [];
         let lastTime = 0;
-        let particles = [];
-        let clouds = [];
-        let trees = [];
 
-        // وضعیت بازیکن من
-        let me = { 
-            id: socket.id, x: 400, y: 300, vx: 0, vy: 0, 
-            isFlying: false, boost: 0, score: 0, facing: 1, 
-            wingPhase: 0, singing: false, singTimer: 0 
-        };
-        
-        let others = {}; // سایر بازیکنان
-        let fruits = []; // میوه‌ها
+        function resize() { canvas.width = innerWidth; canvas.height = innerHeight; }
+        window.onresize = resize; resize();
 
-        // --- تنظیمات Canvas ---
-        function resize() {
-            canvas.width = window.innerWidth;
-            canvas.height = window.innerHeight;
-        }
-        window.addEventListener('resize', resize);
-        resize();
-
-        // --- توابع کمکی ---
-        function setKey(key, val) { keys[key] = val; }
-        function showToast(msg) {
-            const t = document.getElementById('toast');
-            t.innerText = msg;
-            t.classList.add('show');
-            setTimeout(() => t.classList.remove('show'), 2500);
-        }
-        function copyRoomCode() {
-            navigator.clipboard.writeText(myRoom).then(() => showToast('کد کپی شد!'));
-        }
-
-        // --- منوها ---
         function createServer() {
             socket.emit('createRoom', (res) => {
                 if (res.success) {
                     myRoom = res.roomCode;
-                    document.getElementById('displayCode').innerText = myRoom;
-                    document.getElementById('room-badge').style.display = 'block';
-                    initGame(res.state);
-                    showToast('سرور ساخته شد!');
+                    fruits = res.state.fruits;
+                    document.getElementById('my-code').innerText = myRoom;
+                    startGame();
                 }
             });
         }
 
-        function showJoinMenu() {
-            document.getElementById('main-buttons').style.display = 'none';
-            document.getElementById('join-panel').classList.add('active');
+        function showJoin() {
+            document.getElementById('main-btns').style.display = 'none';
+            document.getElementById('join-form').style.display = 'flex';
         }
-
-        function hideJoinMenu() {
-            document.getElementById('main-buttons').style.display = 'block';
-            document.getElementById('join-panel').classList.remove('active');
-            document.getElementById('errorMsg').innerText = '';
-            document.getElementById('codeInput').value = '';
+        function hideJoin() {
+            document.getElementById('main-btns').style.display = 'block';
+            document.getElementById('join-form').style.display = 'none';
+            document.getElementById('error-msg').innerText = '';
         }
 
         function joinServer() {
-            const code = document.getElementById('codeInput').value.toUpperCase().trim();
-            if (code.length !== 6) {
-                document.getElementById('errorMsg').innerText = 'کد باید ۶ حرف باشد!';
-                return;
-            }
-            
+            const code = document.getElementById('code-input').value.toUpperCase().trim();
+            if (code.length < 6) return;
             socket.emit('joinRoom', code, (res) => {
                 if (res.success) {
                     myRoom = code;
-                    document.getElementById('room-badge').style.display = 'block';
-                    document.getElementById('displayCode').innerText = myRoom;
-                    initGame(res.state);
-                    showToast('با موفقیت وارد شدی!');
+                    fruits = res.state.fruits;
+                    startGame();
                 } else {
-                    document.getElementById('errorMsg').innerText = res.message;
+                    document.getElementById('error-msg').innerText = res.message;
                 }
             });
         }
 
-        function initGame(state) {
-            fruits = state.fruits;
-            document.getElementById('menu').classList.add('hidden');
-            document.getElementById('hud').classList.add('active');
-            document.getElementById('mobile-controls').classList.add('active');
-            isGameRunning = true;
-            
-            // تولید دکور
-            for(let i=0; i<10; i++) clouds.push({ x: Math.random()*canvas.width, y: Math.random()*200, s: 0.5 + Math.random()*0.5, speed: 0.2 + Math.random()*0.3 });
-            for(let i=0; i<5; i++) trees.push({ x: Math.random()*canvas.width, y: canvas.height - 80, h: 150 + Math.random()*100 });
-            
+        function startGame() {
+            document.getElementById('ui').classList.add('hidden');
+            document.getElementById('hud').style.display = 'block';
+            document.getElementById('code-display').style.display = 'block';
+            isPlaying = true;
             lastTime = performance.now();
-            requestAnimationFrame(gameLoop);
+            requestAnimationFrame(loop);
         }
 
-        // --- فیزیک و منطق بازی ---
-        function update(dt) {
-            if (!isGameRunning) return;
+        window.addEventListener('keydown', e => { if(e.key===' ') e.preventDefault(); keys[e.key] = true; });
+        window.addEventListener('keyup', e => keys[e.key] = false);
 
-            // کنترل حرکت
-            let accel = 1200;
-            let maxSpeed = me.boost > Date.now() ? 700 : 400;
-            let friction = 0.9;
+        // کنترل لمسی
+        window.addEventListener('touchstart', e => {
+            const t = e.touches[0];
+            if (t.clientX < innerWidth / 3) keys['ArrowLeft'] = true;
+            else if (t.clientX > innerWidth * 2 / 3) keys['ArrowRight'] = true;
+            else keys['Space'] = true;
+        });
+        window.addEventListener('touchend', e => {
+            keys['ArrowLeft'] = false;
+            keys['ArrowRight'] = false;
+            keys['Space'] = false;
+        });
 
+        function loop(time) {
+            if (!isPlaying) return;
+            let dt = Math.min((time - lastTime) / 1000, 0.05);
+            lastTime = time;
+
+            // فیزیک
+            let accel = 1200, maxSpeed = me.boost > Date.now() ? 600 : 350, friction = 0.9;
+            
             if (keys['ArrowRight'] || keys['d']) { me.vx += accel * dt; me.facing = 1; }
             if (keys['ArrowLeft'] || keys['a']) { me.vx -= accel * dt; me.facing = -1; }
             
-            // محدود کردن سرعت افقی
             if (me.vx > maxSpeed) me.vx = maxSpeed;
             if (me.vx < -maxSpeed) me.vx = -maxSpeed;
 
-            // پرش و پرواز
             if ((keys['ArrowUp'] || keys['w'] || keys['Space']) && !me.isFlying) {
                 me.vy = -500;
                 me.isFlying = true;
-                playSound('jump');
-                createParticles(me.x, me.y + 20, '#ccc', 5);
             }
 
-            // آواز خواندن
-            if (keys['s'] && me.singTimer <= 0) {
-                playSound('sing');
-                me.singTimer = 1; // 1 second cooldown
-                createParticles(me.x + 20, me.y - 20, '#fbbf24', 8);
-                socket.emit('sing'); // برای اینکه بقیه هم ببینن
-            }
-
-            if (me.singTimer > 0) me.singTimer -= dt;
-
-            // فیزیک
             me.vy += 1500 * dt;
             me.vx *= friction;
             me.vy *= 0.98;
@@ -292,63 +141,27 @@
             me.x += me.vx * dt;
             me.y += me.vy * dt;
 
-            // برخورد با زمین
-            if (me.y > canvas.height - 80) {
-                me.y = canvas.height - 80;
+            if (me.y > canvas.height - 60) {
+                me.y = canvas.height - 60;
                 me.vy = 0;
                 me.isFlying = false;
             }
+            if (me.x < 20) me.x = 20;
+            if (me.x > canvas.width - 20) me.x = canvas.width - 20;
 
-            // محدودیت افقی
-            if (me.x < 30) { me.x = 30; me.vx = 0; }
-            if (me.x > canvas.width - 30) { me.x = canvas.width - 30; me.vx = 0; }
-
-            // انیمیشن بال‌ها
-            if (me.isFlying) me.wingPhase += dt * 20;
-            else me.wingPhase = Math.sin(Date.now() / 200) * 0.2;
-
-            // ارسال موقعیت به سرور
             socket.emit('move', { x: me.x, y: me.y, vx: me.vx, isFlying: me.isFlying });
 
-            // به‌روزرسانی UI
+            document.getElementById('score').innerText = me.score;
             if (me.boost > Date.now()) {
-                document.getElementById('boostDisplay').innerHTML = '<span class="boost-active">⚡ سرعت: ' + Math.ceil((me.boost - Date.now())/1000) + 's</span>';
+                document.getElementById('hud').innerText = 'امتیاز: ' + me.score + ' | سرعت: ' + Math.ceil((me.boost-Date.now())/1000) + 's';
             } else {
-                document.getElementById('boostDisplay').innerHTML = '⚡ سرعت: عادی';
+                document.getElementById('hud').innerText = 'امتیاز: ' + me.score;
             }
-            document.getElementById('scoreDisplay').innerText = me.score;
 
-            // آپدیت ذرات
-            particles = particles.filter(p => p.life > 0);
-            particles.forEach(p => {
-                p.x += p.vx * dt;
-                p.y += p.vy * dt;
-                p.vy += 500 * dt; // gravity
-                p.life -= dt;
-            });
-
-            // آپدیت ابرها
-            clouds.forEach(c => {
-                c.x += c.speed;
-                if (c.x > canvas.width + 100) c.x = -100;
-            });
+            draw();
+            requestAnimationFrame(loop);
         }
 
-        function createParticles(x, y, color, count) {
-            for(let i=0; i<count; i++) {
-                particles.push({
-                    x, y, 
-                    vx: (Math.random() - 0.5) * 300,
-                    vy: (Math.random() - 0.5) * 300 - 100,
-                    life: 0.5 + Math.random() * 0.5,
-                    maxLife: 1,
-                    color,
-                    size: 3 + Math.random() * 5
-                });
-            }
-        }
-
-        // --- رندر ---
         function draw() {
             // آسمان
             let grad = ctx.createLinearGradient(0,0,0,canvas.height);
@@ -357,63 +170,103 @@
             ctx.fillStyle = grad;
             ctx.fillRect(0,0,canvas.width,canvas.height);
 
-            // خورشید
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
-            ctx.beginPath();
-            ctx.arc(canvas.width - 100, 100, 60, 0, Math.PI*2);
-            ctx.fill();
-
-            // ابرها
-            clouds.forEach(c => {
-                ctx.fillStyle = 'rgba(255,255,255,0.6)';
-                ctx.beginPath();
-                ctx.arc(c.x, c.y, 30 * c.s, 0, Math.PI*2);
-                ctx.arc(c.x + 30 * c.s, c.y - 15 * c.s, 40 * c.s, 0, Math.PI*2);
-                ctx.arc(c.x + 70 * c.s, c.y, 30 * c.s, 0, Math.PI*2);
-                ctx.fill();
-            });
-
-            // کوه‌های دور
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
-            ctx.beginPath();
-            ctx.moveTo(0, canvas.height - 80);
-            for(let i=0; i<canvas.width; i+=100) {
-                ctx.lineTo(i + 50, canvas.height - 80 - 150 - Math.sin(i/200)*50);
-                ctx.lineTo(i + 100, canvas.height - 80);
-            }
-            ctx.fill();
-
             // زمین
             ctx.fillStyle = '#2d6a4f';
-            ctx.fillRect(0, canvas.height - 80, canvas.width, 80);
-            ctx.fillStyle = '#40916c';
-            ctx.fillRect(0, canvas.height - 80, canvas.width, 10);
-
-            // درخت‌ها
-            trees.forEach(t => {
-                ctx.fillStyle = '#7f5539';
-                ctx.fillRect(t.x - 8, t.y - t.h, 16, t.h);
-                ctx.fillStyle = '#2d6a4f';
-                ctx.beginPath();
-                ctx.arc(t.x, t.y - t.h - 20, 50, 0, Math.PI*2);
-                ctx.arc(t.x - 30, t.y - t.h + 10, 40, 0, Math.PI*2);
-                ctx.arc(t.x + 30, t.y - t.h + 10, 40, 0, Math.PI*2);
-                ctx.fill();
-            });
+            ctx.fillRect(0, canvas.height - 60, canvas.width, 60);
 
             // میوه‌ها
             fruits.forEach(f => {
-                // افکت درخشش
-                ctx.shadowColor = '#ef4444';
-                ctx.shadowBlur = 15;
                 ctx.fillStyle = '#ef4444';
-                ctx.beginPath();
-                ctx.arc(f.x, f.y, 12, 0, Math.PI*2);
-                ctx.fill();
-                ctx.shadowBlur = 0;
-                
-                // برگ
+                ctx.beginPath(); ctx.arc(f.x, f.y, 12, 0, Math.PI*2); ctx.fill();
                 ctx.fillStyle = '#22c55e';
+                ctx.beginPath(); ctx.ellipse(f.x, f.y - 12, 5, 2, Math.PI/4, 0, Math.PI*2); ctx.fill();
+            });
+
+            // بقیه
+            for (let id in others) drawBird(others[id], '#f59e0b');
+            // خودم
+            drawBird(me, '#ef4444');
+        }
+
+        function drawBird(p, color) {
+            ctx.save();
+            ctx.translate(p.x, p.y);
+
+            // بال
+            if (p.isFlying) {
+                let wing = Math.sin(Date.now() / 80) * 15;
+                ctx.fillStyle = '#b45309';
                 ctx.beginPath();
-                ctx.ellipse(f.x, f.y - 12, 5, 2, Math.PI/4, 0, Math.PI*2);
-           
+                ctx.ellipse(-10, -10 + wing, 15, 25, 0.5, 0, Math.PI*2);
+                ctx.fill();
+            }
+
+            // بدن
+            ctx.fillStyle = color;
+            ctx.beginPath(); ctx.ellipse(0, 0, 20, 15, 0, 0, Math.PI*2); ctx.fill();
+
+            // سر
+            ctx.beginPath(); ctx.arc(15 * p.facing, -10, 12, 0, Math.PI*2); ctx.fill();
+
+            // منقار
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.moveTo(25 * p.facing, -12);
+            ctx.lineTo(40 * p.facing, -5);
+            ctx.lineTo(25 * p.facing, 0);
+            ctx.fill();
+
+            // چشم
+            ctx.fillStyle = 'white';
+            ctx.beginPath(); ctx.arc(18 * p.facing, -12, 5, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = 'black';
+            ctx.beginPath(); ctx.arc(20 * p.facing, -12, 2.5, 0, Math.PI*2); ctx.fill();
+
+            // دم
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(-15, 0);
+            ctx.lineTo(-35, 10);
+            ctx.lineTo(-30, 20);
+            ctx.lineTo(-15, 10);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        // شبکه
+        socket.on('playerJoined', (players) => {
+            for (let id in players) if (id !== socket.id) others[id] = players[id];
+        });
+        socket.on('playerMoved', (data) => {
+            if (others[data.id]) {
+                others[data.id].x = data.x;
+                others[data.id].y = data.y;
+                others[data.id].facing = data.vx > 0 ? 1 : -1;
+                others[data.id].isFlying = data.isFlying;
+            }
+        });
+        socket.on('stateUpdate', (room) => {
+            fruits = room.fruits;
+            if (room.players[socket.id]) {
+                me.score = room.players[socket.id].score;
+                me.boost = room.players[socket.id].boost;
+            }
+        });
+        socket.on('playerLeft', (id) => delete others[id]);
+
+        // کلیک برای خوردن میوه
+        canvas.addEventListener('click', (e) => {
+            if (!isPlaying) return;
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left;
+            const my = e.clientY - rect.top;
+            fruits.forEach(f => {
+                if (Math.hypot(mx - f.x, my - f.y) < 30 && Math.hypot(me.x - f.x, me.y - f.y) < 150) {
+                    socket.emit('peckFruit', f.id);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
